@@ -145,6 +145,105 @@ LOG_LEVEL=DEBUG make run
 
 *Updated after each competition run with `make metrics`.*
 
+## Creating a Custom Strategy
+
+All strategies extend `BaseStrategy` from `strategy/base.py` and implement a single method: `generate_signal(market_data) -> Signal`.
+
+### Step 1: Create your strategy file
+
+Add a new file in `strategy/`, e.g. `strategy/my_strategy.py`:
+
+```python
+import logging
+from typing import Any
+
+from .base import BaseStrategy, Signal
+
+logger = logging.getLogger(__name__)
+
+
+class MyStrategy(BaseStrategy):
+    def __init__(self, config: dict[str, Any]) -> None:
+        # Read your custom params from config.yaml's strategy section
+        self.my_threshold = config.get("my_threshold", 0.5)
+
+    def generate_signal(self, market_data: dict[str, Any]) -> Signal:
+        pair = market_data["pair"]
+        ohlcv = market_data.get("ohlcv")          # pd.DataFrame (OHLCV candles)
+        change_24h = market_data.get("change_24h", 0.0)  # 24h % change
+        fear_greed = market_data.get("fear_greed")  # int 0-100 or None
+
+        # --- Your logic here ---
+        action = "HOLD"
+        confidence = 0.0
+        reason = "No signal"
+
+        return Signal(pair=pair, action=action, confidence=confidence, reason=reason)
+```
+
+The `Signal` dataclass has four fields:
+- `pair` — trading pair, e.g. `"BTC/USD"`
+- `action` — one of `"BUY"`, `"SELL"`, `"HOLD"`
+- `confidence` — float from 0.0 to 1.0 (scales position size for BUY orders)
+- `reason` — human-readable string logged to the audit trail
+
+### Step 2: Wire it into the bot
+
+In `bot.py`, swap the strategy import and instantiation:
+
+```python
+# Replace this:
+from strategy.multi_signal import MultiSignalStrategy
+# With this:
+from strategy.my_strategy import MyStrategy
+```
+
+Then in `TradingBot.__init__`, change:
+
+```python
+self.strategy = MyStrategy(self.config["strategy"])
+```
+
+### Step 3: Add config parameters
+
+Add any custom parameters under the `strategy:` section of `config.yaml`:
+
+```yaml
+strategy:
+  my_threshold: 0.5
+  # ... your params here
+```
+
+### Step 4: Add tests
+
+Create `tests/test_my_strategy.py` following the pattern in `tests/test_strategy.py`. Each test builds a `market_data` dict and asserts the returned `Signal`:
+
+```python
+from strategy.my_strategy import MyStrategy
+
+def test_basic_signal():
+    strategy = MyStrategy({"my_threshold": 0.5})
+    market_data = {"pair": "BTC/USD", "ohlcv": None, "change_24h": 3.0, "fear_greed": 50}
+    signal = strategy.generate_signal(market_data)
+    assert signal.action in ("BUY", "SELL", "HOLD")
+    assert 0.0 <= signal.confidence <= 1.0
+```
+
+### How the strategy fits into the pipeline
+
+```
+bot._run_cycle()
+    │
+    ├── Fetch OHLCV, Fear & Greed, Roostoo prices
+    ├── Build market_data dict per pair
+    ├── strategy.generate_signal(market_data)  ◄── YOUR CODE
+    ├── risk_manager.check_can_trade()          (blocks unsafe trades)
+    ├── risk_manager.size_position()            (uses signal.confidence)
+    └── client.place_order()                    (executes on Roostoo)
+```
+
+The risk manager and order execution are strategy-agnostic — any `Signal` your strategy returns flows through the same risk checks and order pipeline.
+
 ## Testing
 
 ```bash
