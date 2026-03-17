@@ -1,0 +1,39 @@
+exchange:
+  base_url: "https://mock-api.roostoo.com"
+  poll_interval_seconds: 900        # 15 minutes between cycles
+  stale_order_minutes: 30           # Cancel limit orders older than this
+
+trading:
+  pairs:
+    - "BTC/USD"
+    - "ETH/USD"
+    - "SOL/USD"
+  max_position_pct: 0.20            # Max 20% of portfolio per coin
+  stop_loss_pct: 0.05               # Exit if position drops 5% from entry
+  kill_switch_drawdown: 0.15        # Pause trading if portfolio drops 15% from peak
+  kill_switch_pause_minutes: 240    # 4 hour cooldown after kill switch
+  min_trade_usd: 10.0              # Ignore signals below this notional
+  limit_offset_pct: 0.002          # Place limits 0.2% from market
+
+strategy:
+  rsi_period: 14
+  rsi_oversold: 35
+  rsi_overbought: 65
+  ema_fast: 12
+  ema_slow: 26
+  momentum_threshold_pct: 2.0
+  min_signal_score: 2               # Minimum absolute score to act
+
+data:
+  ohlcv_interval: "1h"
+  ohlcv_limit: 100
+  cache_ttl_seconds: 300            # 5 minute cache for OHLCV data
+
+logging:
+  log_file: "logs/trades.jsonl"
+  log_level: "INFO"
+  snapshot_interval_minutes: 60
+  max_log_size_mb: 50
+
+state:
+  positions_file: "state/positions.json"
