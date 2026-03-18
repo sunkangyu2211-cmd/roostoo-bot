@@ -1,4 +1,4 @@
-.PHONY: run dry-run metrics lint test install
+.PHONY: run dry-run metrics backtest notebook lint test install
 
 run:
 	python bot.py
@@ -8,6 +8,12 @@ dry-run:
 
 metrics:
 	python -m metrics.calculator --log logs/trades.jsonl
+
+backtest:
+	python -m backtest.engine --days 30
+
+notebook:
+	jupyter notebook notebooks/backtest.ipynb
 
 lint:
 	black . && flake8 .
